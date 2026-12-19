@@ -1,0 +1,116 @@
+# ==========================================================
+# excel是给人看的，yaml就是给电脑看的高级记事本清单
+
+# 【YAML 语义层配置模板】
+# 注意：冒号 : 后面必须加一个空格；缩进必须用空格，不能用 Tab 键！
+# ==========================================================
+
+# 【一、指标（Metrics）模板】
+# 为什么这么写：指标都是“算”出来的（比如加总、计数），所以不需要具体的列名，只需要公式。
+# - name: 英文代号（给程序内部用，不能重复，比如 total_sales）
+#   expr: SQL计算公式（比如 "SUM(o_totalprice)"，用双引号包起来）
+#   description: 业务口径（用中文解释清楚这个指标到底怎么算，给大模型看）
+#   synonyms: [同义词1, 同义词2]（用户可能会问的词，用中括号和逗号隔开）
+#   table: 主要涉及的表名（比如 orders）
+
+# ========== 业务指标字典 ==========
+metrics:
+# 1
+  - name: total_revenue
+    expr: SUM(o_totalprice)
+    description: '订单表的总金额之和，代表所有订单的总营收规模'
+    synonyms: ['营收','收入','GMV','销售额']
+    table: orders
+# 2
+  - name: order_count
+    expr: COUNT(DISTINCT o_orderkey)
+    description: '去重统计订单号，计算一共产生了多少笔交易订单'
+    synonyms: ['单量','订单数','交易笔数']
+    table: orders
+# 3
+  - name: avg_order_value
+    expr: SUM(o_totalprice) / COUNT(DISTINCT o_orderkey)
+    description: '总销售额除以订单总数，反映平均每笔订单的金额'
+    synonyms: ['平均订单金额','单均价']
+    table: orders
+# 4
+  - name: total_profit
+    expr: SUM(l_extendedprice * (1 - l_discount) * (1 - l_tax))
+    description: '订单明细表(lineitem)中，扣除折扣和税费后的实际净销售额（不含商品成本）'
+    synonyms: ['净销售额','实际应收','扣税收入']
+    table: lineitem,orders
+# 5
+  - name: avg_discount
+    expr: AVG(l_discount)
+    description: '明细表中所有商品成交折扣率的平均值，如 0.05 代表 5% 折扣'
+    synonyms: ['折扣','优惠力度']
+    table: orders
+# 6
+  - name: return_order_count
+    expr: COUNT(DISTINCT CASE WHEN l_returnflag = 'R' THEN o_orderkey END)
+    description: "明细表( lineitem )中 l_returnflag = 'R' 的订单数量，代表发生了退货的单量"
+    synonyms: ['退货量','退单数']
+    table: lineitem,orders
+
+
+
+# 【二、维度（Dimensions）模板】
+# 为什么这么写：维度是用来“切分”数据的（比如按日期分组、按国家分组），所以必须告诉程序具体的列名。
+# - name: 英文代号（比如 order_date）
+#   column: 数据库里的真实列名（比如 o_orderdate）
+#   type: 维度类型（写 time 表示时间，写 categorical 表示分类/文字）
+#   granularities: [day, month, year] （只有 type 是 time 时才写，表示可用的时间颗粒度）
+#   description: 业务解释（中文说明，给大模型看）
+#   synonyms: [日期, 时间]（同义词）
+#   table: 所属的表名（比如 orders）
+
+# ========== 业务维度字典 ==========
+dimensions:
+# 1
+  - name: order_date
+    column: o_orderdate
+    type: time
+    granularities: [day, month, quarter, year]
+    description: "支持按天、按月、按季度、按年进行聚合（如：DATE_TRUNC）"
+    synonyms: [日期, 时间, 下单时间]
+    table: orders
+
+# 2
+  - name: customer_segment
+    column: c_mktsegment
+    type: categorical
+    description: "客户所属的市场细分行业，如 AUTOMOBILE、BUILDING、MACHINERY"
+    synonyms: [客户行业, 市场细分, 用户类型]
+    table: customer
+
+# 3
+  - name: order_priority
+    column: o_orderpriority
+    type: categorical
+    description: "订单的紧急程度，如 '1-URGENT'(紧急)、'5-LOW'(低)"
+    synonyms: [优先级, 紧急程度]
+    table: orders
+
+# 4
+  - name: order_status
+    column: o_orderstatus
+    type: categorical
+    description: "订单当前状态：'O'(未完成)、'F'(已完成)、'P'(处理中)"
+    synonyms: [状态, 订单进度]
+    table: orders
+
+# 5
+  - name: ship_mode
+    column: l_shipmode
+    type: categorical
+    description: "订单明细的发货渠道，如 'AIR'(空运)、'TRUCK'(卡车)、'MAIL'(邮寄)"
+    synonyms: [物流方式, 配送方式]
+    table: lineitem
+
+# 6
+  - name: customer_nation
+    column: c_nationkey
+    type: categorical
+    description: "客户所在的国家编号（使用时需关联 nation 表获取具体国家名）"
+    synonyms: [地区, 区域, 国家]
+    table: customer
