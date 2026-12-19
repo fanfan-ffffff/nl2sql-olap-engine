@@ -94,6 +94,31 @@ def generate_sql(user_question:str) ->str:
     clean_sql = extract_sql(askai)
     return clean_sql
 
+def rewrite_sql(original_sql: str, explain_text: str, user_question: str) -> str:
+    """模块B：根据 EXPLAIN 执行计划反馈，让大模型重写优化 SQL"""
+    system_prompt = f"""
+    # 角色与总规则
+    你是一个资深的 DuckDB 性能优化专家。请根据执行计划反馈重写 SQL，在保证查询结果等价的前提下减少扫描范围、避免笛卡尔积、优化 JOIN 与过滤顺序。
+
+    # 用户原始问题
+    {user_question}
+
+    # 原始 SQL
+    {original_sql}
+
+    # DuckDB EXPLAIN 执行计划（包含低效信号）
+    {explain_text}
+
+    # 输出强制规范
+    1. 只能输出一条 SELECT 查询，必须用 ```sql 和 ``` 包裹。
+    2. 不要输出任何解释性废话。
+    3. 优先使用 WHERE 提前过滤、只 SELECT 必要列、避免 CROSS JOIN、合理使用 JOIN ON。
+    4. 禁止写 INSERT/UPDATE/DELETE/DROP/CREATE/ALTER。
+    """
+
+    raw = ask_ai(system_prompt, "请重写优化 SQL")
+    return extract_sql(raw)
+
 # ============ 本地测试 ==============
 if __name__ == "__main__":
     user_question = "帮我查一下所有订单的总销售额"

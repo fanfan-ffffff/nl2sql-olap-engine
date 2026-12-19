@@ -1,9 +1,10 @@
 """该文件————负责把所有py文件串联起来的核心主流程"""
 
+import time
 
-from ai import generate_sql
+from ai import generate_sql, rewrite_sql
 from safe import safe_sql
-from db import run_sql
+from db import run_sql, get_explain
 
 
 def run_main(user_question: str) -> dict:
@@ -35,17 +36,56 @@ def run_main(user_question: str) -> dict:
 
             # Step 3：真正执行 (调用 db.py)
             print("\n正在连接 DuckDB 执行查询......")
-            df = run_sql(current_sql)
-            # 执行sql语句返回的pandas表格对象
+            base_sql = current_sql
+            t0 = time.time()
+            df = run_sql(base_sql)
+            base_time = round(time.time() - t0, 2)
+            print(f"查询完成，耗时 {base_time} 秒")
 
-            # 如果顺利走到这里，说明大功告成！
+            # ===== 模块 B：EXPLAIN 反馈重写 =====
+            explain_text = get_explain(base_sql)
+            optimized_sql = None
+            optimized_time = None
+            final_sql = base_sql
+            final_df = df
+            final_time = base_time
+
+            if ("SEQ_SCAN" in explain_text) or ("CROSS_PRODUCT" in explain_text):
+                print("\n检测到低效执行计划（SEQ_SCAN / CROSS_PRODUCT），尝试重写优化...")
+                try:
+                    cand_sql = rewrite_sql(base_sql, explain_text, original_question)
+                    safe_sql(cand_sql)
+                    t1 = time.time()
+                    cand_df = run_sql(cand_sql)
+                    cand_time = round(time.time() - t1, 2)
+
+                    optimized_sql = cand_sql
+                    optimized_time = cand_time
+                    print(f"重写 SQL 耗时 {cand_time} 秒")
+
+                    # 只有不慢于原 SQL 才采纳为新结果
+                    if cand_time <= base_time:
+                        final_sql = cand_sql
+                        final_df = cand_df
+                        final_time = cand_time
+                    else:
+                        print(f"重写 SQL 耗时 {cand_time}s 不优于原 SQL {base_time}s，保留原 SQL")
+                except Exception as be:
+                    print(f"重写失败，保留原 SQL：{be}")
+
             print("\n查询成功！")
             return {
                 "success": True,
-                "sql": current_sql,
-                "dataframe": df,
+                "sql": final_sql,
+                "dataframe": final_df,
                 "error": None,
-                "try_time": try_time + 1
+                "try_time": try_time + 1,
+                "exec_time": final_time,
+                "original_sql": base_sql,
+                "original_time": base_time,
+                "optimized_sql": optimized_sql,
+                "optimized_time": optimized_time,
+                "explain": explain_text,
             }
 
         except Exception as e:

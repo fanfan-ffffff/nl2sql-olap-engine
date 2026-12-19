@@ -66,7 +66,7 @@ def _background_query(task, user_question):
     try:
         start_time = time.time()
         result = run_main(user_question)
-        used_time = result.get("exec_time") or round(time.time() - start_time, 2)
+        used_time = round(time.time() - start_time, 2)
     except Exception as e:
         used_time = 0
         result = {
@@ -215,15 +215,21 @@ def auto_render_chart(df, question=""):
 
 def _sidebar_common(title):
     st.header(title)
+
+    raw_hist = load_history()
+
     if st.button("🧹 清空历史记录"):
-        save_history([])
-        st.session_state.selected_history = None
-        st.session_state.current_view = "analysis"
-        st.session_state.top_view_switch = "⌛ 大模型分析"
-        st.rerun()
+        if not raw_hist:
+            st.info("暂无历史记录，无需清空。")
+        else:
+            st.session_state.show_clear_dialog = True
+            st.rerun()
+
     only_success = st.checkbox("仅显示成功记录", value=True)
-    hist = load_history()[-20:]
-    return [r for r in hist if r.get("success")] if only_success else hist
+    records = raw_hist[-20:]
+    if only_success:
+        records = [r for r in records if r.get("success")]
+    return records
 
 
 # ============== 页面配置与状态 ==============
@@ -243,12 +249,46 @@ defaults = {
     "current_view": "analysis",
     "top_view_switch": "⌛ 大模型分析",
     "active_task": None,
+    "sync_switch_to_analysis": False,
+    "sync_switch_to_history": False,
+    "show_clear_dialog": False,
 }
 for k, v in defaults.items():
     st.session_state.setdefault(k, v)
 
+@st.dialog("确认清空历史记录")
+def confirm_clear_dialog():
 
-# ============== 顶部视图切换 + 脱敏开关 ==============
+
+    st.write("确定要清空所有历史查询记录吗？此操作不可恢复。")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("确定清空", use_container_width=True, type="primary"):
+            save_history([])
+            st.session_state.query_history = []
+            st.session_state.selected_history = None
+            st.session_state.current_view = "analysis"
+            st.session_state.sync_switch_to_analysis = True
+            st.session_state.show_clear_dialog = False
+            st.rerun()
+    with c2:
+        if st.button("取消", use_container_width=True):
+            st.session_state.show_clear_dialog = False
+            st.rerun()
+
+
+if st.session_state.get("show_clear_dialog", False):
+    confirm_clear_dialog()
+
+# 同步顶部切换按钮状态（必须在 radio 创建前改）
+if st.session_state.get("sync_switch_to_analysis", False):
+    st.session_state.top_view_switch = "⌛ 大模型分析"
+    st.session_state.sync_switch_to_analysis = False
+
+if st.session_state.get("sync_switch_to_history", False):
+    st.session_state.top_view_switch = "🕘 历史记录"
+    st.session_state.sync_switch_to_history = False
+
 nav_col, privacy_col = st.columns([1, 1])
 
 
@@ -602,7 +642,7 @@ if st.session_state.current_view == "analysis":
                     ):
                         st.session_state.selected_history = rec
                         st.session_state.current_view = "history"
-                        st.session_state.top_view_switch = "🕘 历史记录"
+                        st.session_state.sync_switch_to_history = True
                         st.rerun()
 
 elif st.session_state.current_view == "history":
