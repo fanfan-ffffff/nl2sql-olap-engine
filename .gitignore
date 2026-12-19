@@ -11,12 +11,5 @@ venv/
 # 本地历史记录
 query_history.json
 
-# 大数据库文件，GitHub 会拒绝 >100MB
-data/tpch.db
-data/tpch_large.db
-data/*.db
-
-# Excel/CSV
+# 本地数据目录
 data/
-data/*.xlsx
-data/*.csv
