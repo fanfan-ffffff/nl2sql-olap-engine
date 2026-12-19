@@ -17,6 +17,6 @@ data/tpch_large.db
 data/*.db
 
 # Excel/CSV
- data/
- data/*.xlsx
- data/*.csv
+data/
+data/*.xlsx
+data/*.csv
