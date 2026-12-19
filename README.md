@@ -45,9 +45,9 @@
 | `src/main_run.py` | 核心调度：生成 SQL -> 安全校验 -> 执行 -> 异常捕获与自反思重试（最多 2 次） |
 | `src/yaml_do.py` | 读取 YAML 语义配置并转换成 Prompt 文字块 |
 | `semantic/semantic_config.yaml` | YAML 语义层：业务指标字典 + 业务维度字典 |
-| `src/生成数据库.py` | 本地生成 TPC-H 数据库 |
-| `src/测试.py` | 本地数据库/表结构测试脚本 |
-| `src/导出excel文件.py` | 导出测试结果辅助脚本 |
+| `src/生成数据库.py` | 本地生成 TPC-H 数据库（辅助脚本） |
+| `src/测试.py` | 本地测试、统计表行数（辅助脚本） |
+| `src/导出excel文件.py` | 导出评测结果 Excel（辅助脚本） |
 
 ---
 
